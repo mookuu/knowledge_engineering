@@ -241,6 +241,12 @@ timeout 20 curl -sS -o /dev/null -w 'direct:%{http_code} %{time_total}s\n' https
 timeout 20 curl -sS -x http://127.0.0.1:7897 -o /dev/null -w 'proxy:%{http_code}\n' https://github.com
 ```
 
+> 注意：`curl` 在部分 Windows 环境会先报
+> `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`，
+> 这是 curl 的 TLS 凭证句柄问题，不代表网络不通。此时看
+> `netstat -an | grep 7897` 是否有 `127.0.0.1:7897 LISTENING`，
+> 或用 `git ls-remote <url> HEAD` 直接探测。
+
 直连 `000`、代理 `200` → 推送时临时挂代理（只对本次命令生效）：
 
 ```bash
@@ -248,15 +254,42 @@ git -c http.proxy=http://127.0.0.1:7897 push origin <branch>
 ```
 
 若接着报 `could not read Username for 'https://github.com'` 或
-`git: 'credential-manager' is not a git command`，说明 git 找不到凭证管理器，
-把 Git Credential Manager 目录加进 PATH 再推：
+`git: 'credential-manager' is not a git command`，说明没拿到凭证。分两步查：
+
+1. 找不到 GCM：把 Git Credential Manager 目录加进 PATH。
+2. PATH 有了还报下面两行，说明**从没配过 `credential.helper`**
+   （`git config --get-all credential.helper` 为空），git 只能退回交互提示：
+
+   ```
+   error: failed to execute prompt script (exit code 66)
+   fatal: could not read Username for 'https://github.com': No such file or directory
+   ```
+
+   2026-11-22 实测：补 `-c credential.helper=manager` **仍然失败**——git 内部调用
+   `git credential-manager get` 时取不到值，而手动
+   `printf 'protocol=https\nhost=github.com\n\n' | git-credential-manager get` 能正常返回。
+   原因未查清，别在这上面耗时间。
+
+**可靠做法**：从 Windows 凭证管理器取出已存凭证，一次性内嵌进推送 URL。
+`-c credential.helper=` 必须清空，否则 git 还会去走坏掉的 helper。
 
 ```bash
 export PATH="/c/Program Files/Git/mingw64/bin:$PATH"
-GIT_TERMINAL_PROMPT=0 git -c http.proxy=http://127.0.0.1:7897 -c credential.helper=manager push origin <branch>
+TOKEN=$(printf 'protocol=https\nhost=github.com\n\n' | git-credential-manager get | sed -n 's/^password=//p')
+git -c http.proxy=http://127.0.0.1:7897 -c credential.helper= \
+  push "https://mookuu:${TOKEN}@github.com/mookuu/<repo>.git" <branch>
 ```
 
-成功输出形如 `53eca1c..160a092  master -> master`，之后 `git status -sb` 不再显示 `[ahead 1]`。
+**用 URL 直推不会更新本地的 `origin/<branch>`**，所以 `git status -sb` 仍会假显示 `[ahead 1]`。
+推送成功后补一次引用，并用 `ls-remote` 核对远端：
+
+```bash
+git update-ref refs/remotes/origin/<branch> <sha>
+git -c http.proxy=http://127.0.0.1:7897 ls-remote \
+  "https://mookuu:${TOKEN}@github.com/mookuu/<repo>.git" refs/heads/<branch>
+```
+
+成功时推送输出形如 `4252837..f7f1d68  master -> master`，`ls-remote` 返回的 sha 与本地 HEAD 一致。
 
 > 不建议 `git config --global http.proxy ...`：代理一关，所有仓库的 git 操作都会失败。
 > 需要长期生效时再临时加上，用完 `git config --global --unset http.proxy` 撤掉。
