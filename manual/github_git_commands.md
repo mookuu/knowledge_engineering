@@ -225,6 +225,16 @@ git -c http.postBuffer=524288000 push -u origin HEAD
 
 失败后执行 `git status -sb` 确认本地是否已提交、是否领先远端。
 
+**先判方向再动手**——两条路都可能挂，直连不是"必然不行"、代理也不是"万能绕行"。
+2026-11-27 实测就出现过「直连正常、走代理反而失败」：按 12.1 挂上代理后报 `SSL_ERROR_SYSCALL`。
+按报错对号入座：
+
+| 报错 | 含义 | 动作 |
+| --- | --- | --- |
+| `Failed to connect to github.com:443 after 21085 ms: Could not connect to server` | 直连链路超时/被挡 | 本次命令临时挂代理，见 12.1 |
+| `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443` | 走代理时 TLS 握手被断（端口在监听、curl 也通，但 git 过不去） | **去掉代理走直连**，见 12.2 |
+| `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS` | curl 自身的 TLS 凭证句柄问题 | 与网络无关，改用 `git ls-remote` 探活 |
+
 ### 12.1 直连超时：`Failed to connect to github.com:443`
 
 本机直连 GitHub 常不通，约 21 秒后报：
@@ -294,7 +304,36 @@ git -c http.proxy=http://127.0.0.1:7897 ls-remote \
 > 不建议 `git config --global http.proxy ...`：代理一关，所有仓库的 git 操作都会失败。
 > 需要长期生效时再临时加上，用完 `git config --global --unset http.proxy` 撤掉。
 
-### 12.2 `git diff` 整篇都变：多半是换行符
+### 12.2 反向情况：代理挂、直连通（`SSL_ERROR_SYSCALL`）
+
+2026-11-27 推送 PythonBasic 时实测：按 12.1 挂上 `-c http.proxy=http://127.0.0.1:7897` 反而失败。
+
+```
+fatal: unable to access 'https://github.com/mookuu/PythonBasic.git/':
+OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443
+```
+
+此时容易误判成"网络彻底不通"，但实测证据都指向代理本身：
+
+- `netstat -an | grep 7897` 有 `127.0.0.1:7897 LISTENING`，代理进程在跑；
+- `curl -x http://127.0.0.1:7897 https://github.com` 返回 `200`；
+- 同一时刻**去掉代理**、直连 `git ls-remote` / `git push` 全部正常。
+
+即：git 的 TLS 握手经该代理时被断（端口能连、CONNECT 过不去或代理不处理 git 的 TLS），
+与链路无关。处理方法就是**去掉 `-c http.proxy=...`**，其余照旧（凭证仍需按 12.1 的
+"内嵌 TOKEN"办法处理）。
+
+稳妥做法是两条路各探一次，谁通报用谁（都加 `timeout`，别让 git 默认卡 20 秒+）：
+
+```bash
+timeout 30 git ls-remote https://github.com/<owner>/<repo>.git refs/heads/master
+timeout 30 git -c http.proxy=http://127.0.0.1:7897 ls-remote https://github.com/<owner>/<repo>.git refs/heads/master
+```
+
+> 结论：代理只是可选的绕行通道，不是更稳的默认项。看到 `SSL_ERROR_SYSCALL` 就退回直连，
+> 别在代理上反复重试；`netstat` 里的 LISTENING 只能说明进程活着，不能说明 git 能穿过它。
+
+### 12.3 `git diff` 整篇都变：多半是换行符
 
 git 里存的是 LF，而 Windows 编辑器保存可能写成 CRLF，于是 `git diff` 显示整文件重写。
 先确认差异性质：
@@ -313,7 +352,7 @@ open(path, 'wb').write(b.replace(b'\r\n', b'\n'))
 想长期固定：仓库加 `.gitattributes`（`* text=auto eol=crlf` + `*.sh text eol=lf`）并
 `git add --renormalize .`（仓库存 LF、本机检出 CRLF），或在 VS Code 里设 `"files.eol": "\n"`。
 
-#### 12.2.1 已落地（2026-11-13，C:\Workspace\10.it 全仓）
+#### 12.3.1 已落地（2026-11-13，C:\Workspace\10.it 全仓）
 
 Java、Python、AI、knowledge_engineering、mind-sync 五个仓库都已加 `.gitattributes`：
 
