@@ -1,7 +1,7 @@
 # Python 操作备忘
 
-> **适用**：Python 虚拟环境、包管理日常操作。  
-> **平台**：Windows PowerShell / Cursor 终端；命令在 macOS / Linux 上通常相同。  
+> **适用**：Python 虚拟环境、包管理日常操作。
+> **平台**：Windows PowerShell / Cursor 终端；命令在 macOS / Linux 上通常相同。
 > **官方**：[Python venv](https://docs.python.org/zh-cn/3/library/venv.html) · [pip](https://pip.pypa.io/en/stable/) · [npm](https://docs.npmjs.com/) · [pnpm](https://pnpm.io/zh/)
 
 ---
@@ -20,11 +20,12 @@ python -m venv x
 
 ### 1.2 激活虚拟环境
 
-| 平台 | 命令 |
-|------|------|
-| **Windows (PowerShell)** | `.venv\Scripts\Activate.ps1` |
-| **Windows (Cmd)** | `.venv\Scripts\activate.bat` |
-| **macOS / Linux** | `source .venv/bin/activate` |
+| 平台                     | 命令                            |
+| ------------------------ | ------------------------------- |
+| **Windows (PowerShell)** | `.venv\Scripts\Activate.ps1`    |
+| **Windows (Cmd)**        | `.venv\Scripts\activate.bat`    |
+| **macOS / Linux**        | `source .venv/bin/activate`     |
+| **Windows (Git Bash)**   | `source .venv\Scripts\activate` |
 
 激活后终端提示符前会出现 `(.venv)` 标识。
 
@@ -65,9 +66,9 @@ python -c "import sys; print('sys.prefix:', sys.prefix); print('sys.base_prefix:
 
 **判断逻辑**：
 
-| 情况 | 说明 |
-|------|------|
-| `sys.prefix == sys.base_prefix` | ❌ **未激活** — 当前用的是系统级/全局解释器 |
+| 情况                            | 说明                                                             |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `sys.prefix == sys.base_prefix` | ❌ **未激活** — 当前用的是系统级/全局解释器                      |
 | `sys.prefix != sys.base_prefix` | ✅ **已激活** — 当前在虚拟环境中，`sys.prefix` 指向 `.venv` 目录 |
 
 典型输出对比：
@@ -167,6 +168,7 @@ pip cache remove <package-name>
 ```
 
 > **缓存使用建议**：
+>
 > - **日常保留**：缓存能显著加速 `pip install`，无需频繁清理
 > - **何时清理**：磁盘空间告急、或遇到因缓存损坏导致的安装报错（如校验和不一致）时，优先 `pip cache purge`
 > - **CI/CD 环境**：临时环境可设置 `PIP_NO_CACHE_DIR=1` 或 `pip install --no-cache-dir` 跳过缓存，减少 CI 磁盘压力
@@ -176,45 +178,45 @@ pip cache remove <package-name>
 
 ## 三、pip / npm / pnpm 区别
 
-| 维度 | pip | npm | pnpm |
-|------|-----|-----|------|
-| **语言** | Python | Node.js / JavaScript | Node.js / JavaScript |
-| **包注册源** | PyPI (Python Package Index) | npm Registry | npm Registry（同 npm） |
-| **依赖文件** | `requirements.txt` / `pyproject.toml` | `package.json` | `package.json` + `pnpm-lock.yaml` |
-| **锁文件** | 无（可 pip freeze 手动生成） | `package-lock.json` | `pnpm-lock.yaml` |
-| **安装方式** | 扁平安装到 `site-packages/` | 嵌套 `node_modules/` | **硬链接 + 全局 store**，共享依赖 |
-| **磁盘占用** | 每个环境一份 | 每个项目一份，有冗余 | **最小**（全局 store 去重） |
-| **安装速度** | 中等 | 慢（重复下载） | **快**（复用 store） |
-| **虚拟环境** | 需要 `venv` 隔离 | 自带项目级隔离（每个项目独立 `node_modules`） | 同 npm，项目级隔离 |
-| **workspace（monorepo）** | 无原生支持（可用 `pip -e` + 手动组织） | 支持（`npm workspaces`） | **原生强支持**（`pnpm workspaces`，monorepo 首选） |
-| **命令** | `pip install` | `npm install` | `pnpm add` |
-| **安装包** | `pip install <pkg>` | `npm install <pkg>` | `pnpm add <pkg>` |
-| **卸载包** | `pip uninstall <pkg>` | `npm uninstall <pkg>` | `pnpm remove <pkg>` |
-| **更新包** | `pip install --upgrade <pkg>` | `npm update <pkg>` | `pnpm update <pkg>` |
-| **运行脚本** | 无直接等价（用 `python -m`） | `npm run <script>` | `pnpm run <script>` 或 `pnpm <script>`（更快） |
+| 维度                      | pip                                    | npm                                           | pnpm                                               |
+| ------------------------- | -------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
+| **语言**                  | Python                                 | Node.js / JavaScript                          | Node.js / JavaScript                               |
+| **包注册源**              | PyPI (Python Package Index)            | npm Registry                                  | npm Registry（同 npm）                             |
+| **依赖文件**              | `requirements.txt` / `pyproject.toml`  | `package.json`                                | `package.json` + `pnpm-lock.yaml`                  |
+| **锁文件**                | 无（可 pip freeze 手动生成）           | `package-lock.json`                           | `pnpm-lock.yaml`                                   |
+| **安装方式**              | 扁平安装到 `site-packages/`            | 嵌套 `node_modules/`                          | **硬链接 + 全局 store**，共享依赖                  |
+| **磁盘占用**              | 每个环境一份                           | 每个项目一份，有冗余                          | **最小**（全局 store 去重）                        |
+| **安装速度**              | 中等                                   | 慢（重复下载）                                | **快**（复用 store）                               |
+| **虚拟环境**              | 需要 `venv` 隔离                       | 自带项目级隔离（每个项目独立 `node_modules`） | 同 npm，项目级隔离                                 |
+| **workspace（monorepo）** | 无原生支持（可用 `pip -e` + 手动组织） | 支持（`npm workspaces`）                      | **原生强支持**（`pnpm workspaces`，monorepo 首选） |
+| **命令**                  | `pip install`                          | `npm install`                                 | `pnpm add`                                         |
+| **安装包**                | `pip install <pkg>`                    | `npm install <pkg>`                           | `pnpm add <pkg>`                                   |
+| **卸载包**                | `pip uninstall <pkg>`                  | `npm uninstall <pkg>`                         | `pnpm remove <pkg>`                                |
+| **更新包**                | `pip install --upgrade <pkg>`          | `npm update <pkg>`                            | `pnpm update <pkg>`                                |
+| **运行脚本**              | 无直接等价（用 `python -m`）           | `npm run <script>`                            | `pnpm run <script>` 或 `pnpm <script>`（更快）     |
 
 ### 核心差异速记
 
-| 一句话 | 说明 |
-|--------|------|
-| **pip 管 Python 包，npm/pnpm 管 JS 包** | 最根本的区别，互不替代 |
-| **npm 是 pnpm 的前身** | pnpm 解决了 npm 的磁盘浪费和安装慢问题 |
-| **pnpm = 更快的 npm + 省磁盘 + monorepo 友好** | 新 JS 项目推荐直接用 pnpm 代替 npm |
-| **Python 无锁文件机制** | pip 没有 `lock.json`，依赖确定性靠 `requirements.txt` + 手动固定版本号 |
+| 一句话                                         | 说明                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| **pip 管 Python 包，npm/pnpm 管 JS 包**        | 最根本的区别，互不替代                                                 |
+| **npm 是 pnpm 的前身**                         | pnpm 解决了 npm 的磁盘浪费和安装慢问题                                 |
+| **pnpm = 更快的 npm + 省磁盘 + monorepo 友好** | 新 JS 项目推荐直接用 pnpm 代替 npm                                     |
+| **Python 无锁文件机制**                        | pip 没有 `lock.json`，依赖确定性靠 `requirements.txt` + 手动固定版本号 |
 
 ---
 
 ## 四、快速参考对照表
 
-| 场景 | Python (pip) | JavaScript (npm) | JavaScript (pnpm) |
-|------|-------------|------------------|-------------------|
-| 初始化项目 | 无（手动建 `requirements.txt`） | `npm init` | `pnpm init` |
-| 安装依赖 | `pip install <pkg>` | `npm install <pkg>` | `pnpm add <pkg>` |
-| 安装开发依赖 | 不区分（手动放 dev 组） | `npm install -D <pkg>` | `pnpm add -D <pkg>` |
-| 安装全局工具 | `pip install --user <pkg>` 或 `pipx` | `npm install -g <pkg>` | `pnpm add -g <pkg>` |
-| 安装项目全部依赖 | `pip install -r requirements.txt` | `npm install` | `pnpm install` |
-| 列出已安装 | `pip list` | `npm list` | `pnpm list` |
-| 运行脚本 | `python script.py` | `npm run dev` | `pnpm dev` |
+| 场景             | Python (pip)                         | JavaScript (npm)       | JavaScript (pnpm)   |
+| ---------------- | ------------------------------------ | ---------------------- | ------------------- |
+| 初始化项目       | 无（手动建 `requirements.txt`）      | `npm init`             | `pnpm init`         |
+| 安装依赖         | `pip install <pkg>`                  | `npm install <pkg>`    | `pnpm add <pkg>`    |
+| 安装开发依赖     | 不区分（手动放 dev 组）              | `npm install -D <pkg>` | `pnpm add -D <pkg>` |
+| 安装全局工具     | `pip install --user <pkg>` 或 `pipx` | `npm install -g <pkg>` | `pnpm add -g <pkg>` |
+| 安装项目全部依赖 | `pip install -r requirements.txt`    | `npm install`          | `pnpm install`      |
+| 列出已安装       | `pip list`                           | `npm list`             | `pnpm list`         |
+| 运行脚本         | `python script.py`                   | `npm run dev`          | `pnpm dev`          |
 
 ---
 
